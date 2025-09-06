@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login & Movies</title>
+  <link href="style.css" rel="stylesheet"/>
+</head>
+<body>
+  <!-- Login Page -->
+  <div class="container" id="loginPage">
+    <div class="card">
+      <h2>Login</h2>
+      <input type="email" id="email" placeholder="Enter Email" required />
+      <br />
+      <input type="password" id="password" placeholder="Enter Password" required />
+      <br />
+      <button id="loginBtn">Login</button>
+      <p id="errorMsg" class="error"></p>
+    </div>
+  </div>
+
+  <!-- Movie Page -->
+  <div id="moviePage" style="display: none;">
+    <h1 class="page-title">Movie Search</h1>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Enter movie name" />
+      <button id="searchBtn">Search</button>
+    </div>
+    <ul id="movieList"></ul>
+  </div>
+
+  <!-- Movie Details Modal -->
+  <div id="movieModal" class="modal">
+    <div class="modal-content" id="modalBody"></div>
+  </div>
+
+  <script>
+    const apiKey = "76f5ada0"; // Replace with your OMDb API key
+
+    document.getElementById("loginBtn").addEventListener("click", login);
+    document.getElementById("searchBtn").addEventListener("click", searchMovies);
+
+    async function login() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const errorMsg = document.getElementById("errorMsg");
+
+      try {
+        const res = await fetch("users.json");
+        const users = await res.json();
+
+        const user = users.find(u => u.email === email && u.password === password);
+
+        if (user) {
+          document.getElementById("loginPage").style.display = "none";
+          document.getElementById("moviePage").style.display = "block";
+        } else {
+          errorMsg.textContent = "Invalid email or password";
+        }
+      } catch (err) {
+        console.error("Error loading users.json:", err);
+      }
+    }
+
+    async function searchMovies() {
+      const searchTerm = document.getElementById("searchInput").value.trim();
+      if (!searchTerm) return;
+
+      const apiUrl = `https://www.omdbapi.com/?apikey=${apiKey}&s=${encodeURIComponent(searchTerm)}`;
+
+      try {
+        const response = await fetch(apiUrl);
+        const data = await response.json();
+        const movieList = document.getElementById("movieList");
+
+        movieList.innerHTML = "";
+
+        if (data.Response === "True") {
+          data.Search.forEach(movie => {
+            const li = document.createElement("li");
+            li.classList.add("movie-card");
+            li.innerHTML = `
+              <img src="${movie.Poster !== "N/A" ? movie.Poster : "https://via.placeholder.com/200x300?text=No+Image"}" 
+                   alt="${movie.Title}" 
+                   data-id="${movie.imdbID}">
+              <h3>${movie.Title}</h3>
+              <p>Year: ${movie.Year}</p>
+            `;
+            // Click event for details
+            li.querySelector("img").addEventListener("click", () => showMovieDetails(movie.imdbID));
+            movieList.appendChild(li);
+          });
+        } else {
+          movieList.innerHTML = `<li>No movies found for "${searchTerm}"</li>`;
+        }
+      } catch (error) {
+        console.error("Error fetching movies:", error);
+      }
+    }
+
+    async function showMovieDetails(imdbID) {
+      const url = `https://www.omdbapi.com/?apikey=${apiKey}&i=${imdbID}&plot=full`;
+
+      try {
+        const res = await fetch(url);
+        const movie = await res.json();
+
+        const modalContent = `
+          <div class="modal-header">
+            <h2>${movie.Title} (${movie.Year})</h2>
+            <span id="closeModal">&times;</span>
+          </div>
+          <div class="modal-body">
+            <img src="${movie.Poster !== "N/A" ? movie.Poster : "https://via.placeholder.com/200x300?text=No+Image"}" alt="${movie.Title}">
+            <div class="movie-info">
+              <p><strong>Released:</strong> ${movie.Released}</p>
+              <p><strong>Director:</strong> ${movie.Director}</p>
+              <p><strong>Actors:</strong> ${movie.Actors}</p>
+              <p><strong>Genre:</strong> ${movie.Genre}</p>
+              <p><strong>Runtime:</strong> ${movie.Runtime}</p>
+              <p><strong>IMDb Rating:</strong> ⭐ ${movie.imdbRating}</p>
+              <p><strong>Plot:</strong> ${movie.Plot}</p>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("modalBody").innerHTML = modalContent;
+        document.getElementById("movieModal").style.display = "flex";
+
+        document.getElementById("closeModal").addEventListener("click", () => {
+          document.getElementById("movieModal").style.display = "none";
+        });
+
+      } catch (error) {
+        console.error("Error fetching movie details:", error);
+      }
+    }
+  </script>
+</body>
+</html>
